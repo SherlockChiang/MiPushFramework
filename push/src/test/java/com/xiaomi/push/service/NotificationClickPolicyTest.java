@@ -70,4 +70,33 @@ public class NotificationClickPolicyTest {
         assertTrue(MyMIPushNotificationHelper.hasUsablePayloadRouteSyntax(
                 "agoo://example.test/thirdpush"));
     }
+
+    @Test
+    public void camelCaseAndSnakeCasePayloadRouteKeysAreRecognized() {
+        for (String key : new String[] {
+                "url", "uri", "scheme", "link", "deeplink", "deep_link",
+                "jump_scheme", "intent_uri", "jump_url", "open_url", "click-uri",
+                "landPageUrl", "landingPageURL", "targetUrl", "jumpUrl",
+                "intentUri", "actionURI", "deepLink", "pushDeepLink",
+                "jumpScheme", "jumpLink", "HTMLUrl"
+        }) {
+            assertTrue("Expected route key to match: " + key,
+                    MyMIPushNotificationHelper.isPayloadRouteKey(key));
+        }
+    }
+
+    @Test
+    public void nonNavigationAndSubstringPayloadKeysAreRejected() {
+        for (String key : new String[] {
+                null, "", "___", "curl", "security", "landpageurl",
+                "nImgPath", "imageUrl", "image_url", "imgUrl", "bigPicUrl",
+                "notification_bigPic_uri", "iconUrl", "icon_url", "avatarUrl",
+                "logoUrl", "thumbUrl", "bannerUrl", "soundUrl",
+                "callbackUrl", "callback_url", "reportUrl", "trackUrl",
+                "statUrl", "downloadUrl", "apkUrl"
+        }) {
+            assertFalse("Expected non-route key to be rejected: " + key,
+                    MyMIPushNotificationHelper.isPayloadRouteKey(key));
+        }
+    }
 }
