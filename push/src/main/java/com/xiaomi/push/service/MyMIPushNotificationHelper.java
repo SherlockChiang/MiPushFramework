@@ -1666,21 +1666,120 @@ public class MyMIPushNotificationHelper {
         return null;
     }
 
-    private static boolean isPayloadRouteKey(String key) {
-        if (TextUtils.isEmpty(key)) {
+    /**
+     * Matches navigation route keys in both snake_case and camelCase (for
+     * example {@code jump_url}, {@code intent_uri}, {@code landPageUrl},
+     * {@code targetUrl}, {@code deepLink}, {@code jumpScheme}) while rejecting
+     * media-asset and telemetry URL keys such as {@code imageUrl} or
+     * {@code callbackUrl}.
+     */
+    static boolean isPayloadRouteKey(@Nullable String key) {
+        if (key == null || key.isEmpty()) {
             return false;
         }
         String normalized = key.toLowerCase(Locale.ROOT);
-        return normalized.equals("url")
+        if (normalized.equals("url")
                 || normalized.equals("uri")
                 || normalized.equals("scheme")
                 || normalized.equals("jump_scheme")
                 || normalized.equals("intent_uri")
                 || normalized.equals("deep_link")
                 || normalized.equals("deeplink")
-                || normalized.equals("link")
-                || normalized.endsWith("_url")
-                || normalized.endsWith("_uri");
+                || normalized.equals("link")) {
+            return true;
+        }
+
+        java.util.List<String> tokens = splitRouteKeyTokens(key);
+        if (tokens.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < tokens.size(); i++) {
+            if (isNonNavigationPayloadKeyToken(tokens.get(i))) {
+                return false;
+            }
+        }
+        String last = tokens.get(tokens.size() - 1);
+        if ("url".equals(last) || "uri".equals(last)) {
+            return true;
+        }
+        if (tokens.size() >= 2) {
+            String prev = tokens.get(tokens.size() - 2);
+            if (("deep".equals(prev) && "link".equals(last))
+                    || ("jump".equals(prev) && ("scheme".equals(last) || "link".equals(last)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static java.util.List<String> splitRouteKeyTokens(String key) {
+        java.util.List<String> tokens = new java.util.ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        int len = key.length();
+        for (int i = 0; i < len; i++) {
+            char ch = key.charAt(i);
+            if (!Character.isLetterOrDigit(ch)) {
+                if (current.length() > 0) {
+                    tokens.add(current.toString().toLowerCase(Locale.ROOT));
+                    current.setLength(0);
+                }
+                continue;
+            }
+            if (current.length() > 0 && Character.isUpperCase(ch)) {
+                char prev = key.charAt(i - 1);
+                boolean prevLowerOrDigit = Character.isLowerCase(prev) || Character.isDigit(prev);
+                boolean acronymBoundary = Character.isUpperCase(prev)
+                        && i + 1 < len && Character.isLowerCase(key.charAt(i + 1));
+                if (prevLowerOrDigit || acronymBoundary) {
+                    tokens.add(current.toString().toLowerCase(Locale.ROOT));
+                    current.setLength(0);
+                }
+            }
+            current.append(ch);
+        }
+        if (current.length() > 0) {
+            tokens.add(current.toString().toLowerCase(Locale.ROOT));
+        }
+        return tokens;
+    }
+
+    private static boolean isNonNavigationPayloadKeyToken(String token) {
+        switch (token) {
+            case "img":
+            case "image":
+            case "images":
+            case "icon":
+            case "icons":
+            case "avatar":
+            case "logo":
+            case "pic":
+            case "picture":
+            case "photo":
+            case "thumb":
+            case "thumbnail":
+            case "cover":
+            case "banner":
+            case "poster":
+            case "bg":
+            case "background":
+            case "sound":
+            case "audio":
+            case "ring":
+            case "callback":
+            case "report":
+            case "track":
+            case "tracking":
+            case "stat":
+            case "stats":
+            case "log":
+            case "beacon":
+            case "ping":
+            case "download":
+            case "apk":
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Nullable
